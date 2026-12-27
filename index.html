@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prizma Economy</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<h1>Prizma <span>Economy</span></h1>
+<div id="hesap" class="box">
+  <input id="u" placeholder="Kullanıcı adı" maxlength="12"><input id="p1" type="password" placeholder="Birincil şifre"><input id="p2" type="password" placeholder="İkincil şifre"><br>
+  <button id="girisYap">Giriş</button><button id="kayit">Hesap aç</button><button id="yenile">Şifre yenile</button><p id="msg"></p>
+</div>
+<div id="giris" class="box" hidden>
+  <button id="kur">Oda kur</button><button id="yeniMap">Map oluştur</button><button id="profilAc">👤 Profilim</button><button id="cikis">Çıkış yap</button><button id="kitapAc">📖 Kurallar</button><div id="kitap" class="box" hidden></div><div id="profil" hidden></div><br>
+  <input id="araAd" placeholder="🔍 Harita adı"><input id="araKim" placeholder="👤 Yapımcı"><button id="maplerim">Maplerim</button><div id="haritalar"></div>
+  <hr><input id="kod" placeholder="Oda kodu"><button id="katil">Odaya katıl</button><p id="uyari"></p>
+</div>
+<div id="editor" class="box" hidden></div>
+<div id="oyun" hidden>
+  <div id="ust" class="text-center"></div>
+  <div class="layout">
+    <aside id="deeds" class="panel"></aside>
+    <main>
+      <div class="scroll"><div id="board"></div></div>
+      <div id="dicebox" class="panel">
+        <b id="turn"></b>
+        <div id="dice"></div>
+        <div id="secim"></div>
+        <small id="bildirim"></small>
+      </div>
+    </main>
+    <aside id="wallet" class="panel"></aside>
+  </div>
+  <div id="oyuncular" class="text-center"></div>
+  <div id="emote" class="text-center"></div>
+  <div class="text-center"><button id="terk">🚪 Maçı terk et</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/ayarlar.js"></script>
+<script src="js/kartlar.js"></script>
+<script src="js/zar.js"></script>
+<script src="js/profil.js"></script>
+<script src="js/kurallar.js"></script>
+<script src="js/takas.js"></script>
+<script src="js/ekran.js"></script>
+<script src="js/takas-ekran.js"></script>
+<script src="js/ag.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/kitapcik.js"></script>
+</body>
+</html>
