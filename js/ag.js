@@ -48,14 +48,17 @@ $('kur').onclick = () => {
   const ad = ben_adi; if (!ad) return uyar('Önce adını yaz.');
   odaKodu = Math.random().toString(36).slice(2, 7);
   uyar('Oda kuruluyor…');
-  const peer = new Peer(ON_EK + odaKodu);
+  const peer = new Peer(ON_EK + odaKodu, { config: PEER_CONFIG });
   peer.on('open', () => { durum = yeniDurum(secili); durum.oyuncular.push({ ...yeniOyuncu(ad), ...profil }); yayinla(); });
   peer.on('error', e => uyar('Bağlantı hatası: ' + e.type));
   peer.on('connection', bag => {
     let no = -1;
     bag.on('data', v => {
       if (no < 0) {   // ilk mesaj: katılma isteği
-        if (durum.basladi || durum.oyuncular.length >= 8) return bag.close();
+        if (durum.basladi || durum.oyuncular.length >= 8) {
+          bag.send({ error: durum.basladi ? 'started' : 'full' });
+          return bag.close();
+        }
         no = durum.oyuncular.push({ ...yeniOyuncu(temiz(v.ad) || 'Oyuncu'), ...temizProfil(v.profil) }) - 1;
         baglantilar[no] = bag; yayinla();
       } else islem(no, v.is);
@@ -73,12 +76,37 @@ $('katil').onclick = () => {
   const ad = ben_adi, kod = $('kod').value.trim().toLowerCase();
   if (!ad || !kod) return uyar('Adını ve oda kodunu yaz.');
   uyar('Bağlanılıyor…');
-  const peer = new Peer();
-  peer.on('error', e => uyar('Bağlanamadı: ' + e.type));
+  const peer = new Peer(undefined, { config: PEER_CONFIG });
+  let joined = false, finished = false, bag, zamanAsimi;
+  const basarisiz = mesaj => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(zamanAsimi);
+    uyar(mesaj);
+    peer.destroy();
+  };
+  peer.on('error', e => {
+    if (!joined) basarisiz('Bağlanamadı: ' + e.type);
+    else uyar('Bağlantı hatası: ' + e.type);
+  });
   peer.on('open', () => {
-    const bag = peer.connect(ON_EK + kod);
+    bag = peer.connect(ON_EK + kod);
+    zamanAsimi = setTimeout(() => basarisiz('Oda yanıt vermedi. Oda kodunu ve kurucunun bağlantısını kontrol et.'), 30000);
+    bag.on('error', e => basarisiz('Odaya bağlanılamadı: ' + e.type));
     bag.on('open', () => bag.send({ ad, profil }));
-    bag.on('data', v => { odaKodu = kod; durum = v.durum; ben = v.ben; goster(durum, ben, is => bag.send({ is })); });
-    bag.on('close', () => { $('ust').textContent = 'Kurucuyla bağlantı koptu.'; });
+    bag.on('data', v => {
+      if (v.error) {
+        const mesaj = { started: 'Bu odada oyun başlamış.', full: 'Oda dolu.' }[v.error] || 'Kurucu katılma isteğini reddetti.';
+        return basarisiz(mesaj);
+      }
+      joined = true; finished = true; clearTimeout(zamanAsimi);
+      odaKodu = kod; durum = v.durum; ben = v.ben;
+      goster(durum, ben, is => bag.send({ is }));
+    });
+    bag.on('close', () => {
+      if (!joined) return basarisiz('Odaya bağlantı kurulamadı. Oda kodunu ve kurucunun bağlantısını kontrol et.');
+      $('ust').textContent = 'Kurucuyla bağlantı koptu.';
+      peer.destroy();
+    });
   });
 };
