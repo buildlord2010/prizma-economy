@@ -3,7 +3,10 @@
 const ON_EK = 'prizma-eco-';
 let odaKodu = '', durum, ben = 0;
 const baglantilar = [];   // baglantilar[oyuncu no]
-const uyar = t => $('uyari').textContent = t;
+const uyar = t => {
+  $('uyari').textContent = t;
+  if (!$('oyun').hidden) $('bildirim').textContent = t;
+};
 let botSayaci;
 const ekDugme = (yazi, is) => { const b = document.createElement('button'); b.textContent = yazi; b.onclick = is; $('secim').append(b); };
 function botEkle() { if (durum.oyuncular.length >= 8) return; durum.oyuncular.push({ ...yeniOyuncu('Bot ' + durum.oyuncular.length), bot: true, ...rastgeleProfil() }); yayinla(); }
@@ -50,7 +53,11 @@ $('kur').onclick = () => {
   uyar('Oda kuruluyor…');
   const peer = new Peer(ON_EK + odaKodu, { config: PEER_CONFIG });
   peer.on('open', () => { durum = yeniDurum(secili); durum.oyuncular.push({ ...yeniOyuncu(ad), ...profil }); yayinla(); });
-  peer.on('error', e => uyar('Bağlantı hatası: ' + e.type));
+  peer.on('disconnected', () => {
+    uyar('Oda sinyal sunucusuyla bağlantı koptu; yeniden bağlanılıyor…');
+    peer.reconnect();
+  });
+  peer.on('error', e => uyar((durum ? 'Oda bağlantısı koptu: ' : 'Oda kurulamadı: ') + e.type));
   peer.on('connection', bag => {
     let no = -1;
     bag.on('data', v => {
@@ -77,36 +84,60 @@ $('katil').onclick = () => {
   if (!ad || !kod) return uyar('Adını ve oda kodunu yaz.');
   uyar('Bağlanılıyor…');
   const peer = new Peer(undefined, { config: PEER_CONFIG });
-  let joined = false, finished = false, bag, zamanAsimi;
+  let joined = false, finished = false, bag, zamanAsimi, retryTimer, attempts = 0;
   const basarisiz = mesaj => {
     if (finished) return;
     finished = true;
     clearTimeout(zamanAsimi);
+    clearTimeout(retryTimer);
     uyar(mesaj);
     peer.destroy();
   };
-  peer.on('error', e => {
-    if (!joined) basarisiz('Bağlanamadı: ' + e.type);
-    else uyar('Bağlantı hatası: ' + e.type);
-  });
-  peer.on('open', () => {
+  const hataMesaji = e => e.type === 'peer-unavailable'
+    ? 'Kurucu şu an sinyal sunucusunda bulunamadı. Kurucunun odayı açık tuttuğunu doğrula veya yeni oda kurup yeni kodu dene.'
+    : 'Bağlanılamadı: ' + e.type;
+  const yenidenDene = e => {
+    if (finished || joined || retryTimer) return;
+    if (e.type !== 'peer-unavailable' || attempts >= 3)
+      return basarisiz(hataMesaji(e));
+    uyar(`Kurucu henüz bulunamadı; yeniden deneniyor (${attempts}/3)…`);
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      baglan();
+    }, 2000);
+  };
+  const baglan = () => {
+    if (finished) return;
+    attempts++;
+    uyar(attempts === 1 ? 'Bağlanılıyor…' : `Kurucu aranıyor… (${attempts}/3)`);
     bag = peer.connect(ON_EK + kod);
-    zamanAsimi = setTimeout(() => basarisiz('Oda yanıt vermedi. Oda kodunu ve kurucunun bağlantısını kontrol et.'), 30000);
-    bag.on('error', e => basarisiz('Odaya bağlanılamadı: ' + e.type));
+    bag.on('error', yenidenDene);
     bag.on('open', () => bag.send({ ad, profil }));
     bag.on('data', v => {
       if (v.error) {
         const mesaj = { started: 'Bu odada oyun başlamış.', full: 'Oda dolu.' }[v.error] || 'Kurucu katılma isteğini reddetti.';
         return basarisiz(mesaj);
       }
-      joined = true; finished = true; clearTimeout(zamanAsimi);
+      joined = true; finished = true; clearTimeout(zamanAsimi); clearTimeout(retryTimer);
       odaKodu = kod; durum = v.durum; ben = v.ben;
       goster(durum, ben, is => bag.send({ is }));
     });
     bag.on('close', () => {
-      if (!joined) return basarisiz('Odaya bağlantı kurulamadı. Oda kodunu ve kurucunun bağlantısını kontrol et.');
+      if (!joined && !finished && attempts < 3) {
+        yenidenDene({ type: 'peer-unavailable' });
+        return;
+      }
+      if (!joined) return basarisiz('Odaya bağlantı kurulamadı. ' + hataMesaji({ type: 'peer-unavailable' }));
       $('ust').textContent = 'Kurucuyla bağlantı koptu.';
       peer.destroy();
     });
+  };
+  peer.on('error', e => {
+    if (!joined) yenidenDene(e);
+    else uyar('Bağlantı hatası: ' + e.type);
+  });
+  peer.on('open', () => {
+    zamanAsimi = setTimeout(() => basarisiz('Oda yanıt vermedi. Oda kodunu ve kurucunun bağlantısını kontrol et.'), 30000);
+    baglan();
   });
 };
